@@ -1,0 +1,621 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--font-sans, sans-serif);
+  font-size: 14px;
+  color: var(--color-text-primary);
+  line-height: 1.7;
+  padding: 32px 40px;
+  max-width: 900px;
+}
+h1 { font-size: 26px; font-weight: 500; margin-bottom: 4px; }
+.subtitle { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 36px; }
+h2 { font-size: 18px; font-weight: 500; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--color-border-tertiary); }
+h3 { font-size: 15px; font-weight: 500; margin: 24px 0 8px; }
+h4 { font-size: 14px; font-weight: 500; margin: 16px 0 6px; color: var(--color-text-secondary); }
+p { margin-bottom: 10px; }
+ul, ol { padding-left: 20px; margin-bottom: 10px; }
+li { margin-bottom: 4px; }
+code {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+pre {
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-border-tertiary);
+  border-radius: 8px;
+  padding: 16px;
+  overflow-x: auto;
+  font-size: 12px;
+  font-family: var(--font-mono, monospace);
+  margin: 12px 0;
+  line-height: 1.5;
+}
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  margin-right: 6px;
+}
+.badge-blue { background: #E6F1FB; color: #0C447C; }
+.badge-amber { background: #FAEEDA; color: #633806; }
+.badge-red { background: #FCEBEB; color: #791F1F; }
+.badge-green { background: #EAF3DE; color: #27500A; }
+.badge-gray { background: #F1EFE8; color: #444441; }
+.badge-teal { background: #E1F5EE; color: #085041; }
+@media (prefers-color-scheme: dark) {
+  .badge-blue { background: #0C447C; color: #B5D4F4; }
+  .badge-amber { background: #633806; color: #FAC775; }
+  .badge-red { background: #791F1F; color: #F7C1C1; }
+  .badge-green { background: #27500A; color: #C0DD97; }
+  .badge-gray { background: #444441; color: #D3D1C7; }
+  .badge-teal { background: #085041; color: #9FE1CB; }
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0;
+  font-size: 13px;
+}
+th {
+  text-align: left;
+  font-weight: 500;
+  padding: 8px 12px;
+  background: var(--color-background-secondary);
+  border: 1px solid var(--color-border-tertiary);
+}
+td {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-tertiary);
+  vertical-align: top;
+}
+.callout {
+  border-left: 3px solid;
+  padding: 10px 14px;
+  border-radius: 0 8px 8px 0;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.callout-warn { border-color: #BA7517; background: #FAEEDA33; }
+.callout-info { border-color: #185FA5; background: #E6F1FB33; }
+.callout-danger { border-color: #A32D2D; background: #FCEBEB33; }
+.callout-success { border-color: #3B6D11; background: #EAF3DE33; }
+.toc a { color: var(--color-text-secondary); text-decoration: none; display: block; padding: 3px 0; font-size: 13px; }
+.toc a:hover { color: var(--color-text-primary); }
+.toc-h3 { padding-left: 16px; }
+.section-num { color: var(--color-text-tertiary); margin-right: 6px; font-size: 13px; }
+hr { border: none; border-top: 1px solid var(--color-border-tertiary); margin: 32px 0; }
+</style>
+</head>
+<body>
+
+<h1>Time-Off Microservice — Technical Requirements Document</h1>
+<div class="subtitle">ReadyOn · Backend Engineering · v1.0 · April 2026</div>
+
+<div style="background:var(--color-background-secondary);border:1px solid var(--color-border-tertiary);border-radius:12px;padding:20px 24px;margin-bottom:32px">
+<h3 style="margin-top:0;margin-bottom:12px">Table of Contents</h3>
+<div class="toc">
+  <a href="#s1">1. Overview & Goals</a>
+  <a href="#s2">2. Personas & User Stories</a>
+  <a href="#s3">3. System Context</a>
+  <a href="#s4">4. Core Challenges</a>
+  <a href="#s5">5. Data Model</a>
+  <a href="#s6">6. API Design</a>
+  <a href="#s7">7. Sync Architecture</a>
+  <a href="#s8">8. Balance Integrity Strategy</a>
+  <a href="#s9">9. Error Handling & Defensive Design</a>
+  <a href="#s10">10. Alternatives Considered</a>
+  <a href="#s11">11. Test Strategy</a>
+  <a href="#s12">12. Tech Stack & Constraints</a>
+  <a href="#s13">13. Open Questions</a>
+</div>
+</div>
+
+<!-- ===== 1 ===== -->
+<h2 id="s1"><span class="section-num">1.</span>Overview & Goals</h2>
+
+<p>The Time-Off Microservice (TOM) is a NestJS backend that owns the lifecycle of time-off requests and acts as a <strong>trusted intermediary</strong> between ReadyOn's user interface and the customer's HCM system (e.g. Workday, SAP SuccessFactors).</p>
+
+<p>The HCM remains the single source of truth for employment data and leave balances. TOM never drifts into believing it <em>owns</em> balances — it maintains a local cache for read performance and user-facing display, while routing all mutations through (or confirming them with) the HCM.</p>
+
+<h3>Goals</h3>
+<ul>
+  <li>Provide instant, accurate balance display to employees without hammering the HCM API on every page load.</li>
+  <li>Allow employees to submit, view, cancel, and track time-off requests through a clean REST API.</li>
+  <li>Allow managers to approve or reject pending requests with full audit trail.</li>
+  <li>Keep local balances consistent with the HCM through real-time hooks, batch reconciliation, and pessimistic conflict resolution.</li>
+  <li>Remain correct even when the HCM is temporarily unavailable, sends unreliable balance updates, or grants balances out-of-band (work anniversaries, year-start resets).</li>
+</ul>
+
+<h3>Non-Goals (v1)</h3>
+<ul>
+  <li>Replacing the HCM as source of truth for any employment data.</li>
+  <li>Multi-tenancy isolation — the service will be deployed per-customer in v1.</li>
+  <li>Leave accrual calculation — that logic stays inside the HCM.</li>
+</ul>
+
+<!-- ===== 2 ===== -->
+<h2 id="s2"><span class="section-num">2.</span>Personas & User Stories</h2>
+
+<table>
+<thead><tr><th>Persona</th><th>Story</th><th>Acceptance Criteria</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>Employee</strong></td>
+  <td>I want to see my current leave balance so I know how many days I can take.</td>
+  <td>Balance shown matches HCM within the staleness SLA (≤5 min for foreground reads).</td>
+</tr>
+<tr>
+  <td><strong>Employee</strong></td>
+  <td>I want to submit a time-off request and immediately know if it was accepted or needs approval.</td>
+  <td>Request is created in ≤2s; HCM pre-check completes or fails fast with a clear error.</td>
+</tr>
+<tr>
+  <td><strong>Employee</strong></td>
+  <td>I want to cancel a pending request before it is approved so my balance is restored.</td>
+  <td>Cancellation voids the hold on balance; status visible in real time.</td>
+</tr>
+<tr>
+  <td><strong>Manager</strong></td>
+  <td>I want to approve a request knowing the employee actually has the leave balance.</td>
+  <td>Approval is blocked if a re-validation against HCM shows insufficient balance.</td>
+</tr>
+<tr>
+  <td><strong>Manager</strong></td>
+  <td>I want to see all pending requests for my team sorted by start date.</td>
+  <td>List endpoint returns paginated, filterable results with current balances.</td>
+</tr>
+<tr>
+  <td><strong>System</strong></td>
+  <td>When HCM grants a work-anniversary bonus, I want TOM to pick it up automatically.</td>
+  <td>Balance updated ≤15 min after HCM mutation via webhook or next scheduled sync.</td>
+</tr>
+</tbody>
+</table>
+
+<!-- ===== 3 ===== -->
+<h2 id="s3"><span class="section-num">3.</span>System Context</h2>
+
+<p>The diagram below shows the major actors and data flows. Arrows show the direction of initiative (who calls whom); the numbers indicate typical latency class.</p>
+
+<svg width="100%" viewBox="0 0 680 400" role="img">
+<title>Time-Off Microservice system context diagram</title>
+<desc>Shows Employee and Manager calling TOM REST API; TOM calling HCM real-time and batch APIs; HCM sending webhooks back to TOM.</desc>
+<defs>
+  <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+    <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </marker>
+</defs>
+
+<!-- Employee -->
+<g class="c-teal">
+  <rect x="30" y="60" width="120" height="52" rx="8" stroke-width="0.5"/>
+  <text class="th" x="90" y="82" text-anchor="middle" dominant-baseline="central" font-size="13">Employee</text>
+  <text class="ts" x="90" y="100" text-anchor="middle" dominant-baseline="central">Web / Mobile</text>
+</g>
+
+<!-- Manager -->
+<g class="c-teal">
+  <rect x="30" y="160" width="120" height="52" rx="8" stroke-width="0.5"/>
+  <text class="th" x="90" y="182" text-anchor="middle" dominant-baseline="central" font-size="13">Manager</text>
+  <text class="ts" x="90" y="200" text-anchor="middle" dominant-baseline="central">Web / Mobile</text>
+</g>
+
+<!-- TOM -->
+<g class="c-purple">
+  <rect x="240" y="80" width="200" height="200" rx="12" stroke-width="0.5"/>
+  <text class="th" x="340" y="120" text-anchor="middle" dominant-baseline="central" font-size="14">Time-Off Service</text>
+  <text class="ts" x="340" y="140" text-anchor="middle" dominant-baseline="central">(TOM)</text>
+  <text class="ts" x="340" y="168" text-anchor="middle" dominant-baseline="central">NestJS + SQLite</text>
+  <text class="ts" x="340" y="188" text-anchor="middle" dominant-baseline="central">Local balance cache</text>
+  <text class="ts" x="340" y="208" text-anchor="middle" dominant-baseline="central">Request lifecycle</text>
+  <text class="ts" x="340" y="228" text-anchor="middle" dominant-baseline="central">Sync engine</text>
+  <text class="ts" x="340" y="252" text-anchor="middle" dominant-baseline="central">Audit log</text>
+</g>
+
+<!-- HCM -->
+<g class="c-amber">
+  <rect x="530" y="80" width="130" height="200" rx="12" stroke-width="0.5"/>
+  <text class="th" x="595" y="130" text-anchor="middle" dominant-baseline="central" font-size="13">HCM</text>
+  <text class="ts" x="595" y="150" text-anchor="middle" dominant-baseline="central">Source of Truth</text>
+  <text class="ts" x="595" y="175" text-anchor="middle" dominant-baseline="central">Real-time API</text>
+  <text class="ts" x="595" y="195" text-anchor="middle" dominant-baseline="central">Batch endpoint</text>
+  <text class="ts" x="595" y="215" text-anchor="middle" dominant-baseline="central">Webhook push</text>
+</g>
+
+<!-- Employee → TOM -->
+<line x1="150" y1="86" x2="238" y2="130" stroke="var(--color-border-primary)" stroke-width="1" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="190" y="100" text-anchor="middle">REST</text>
+
+<!-- Manager → TOM -->
+<line x1="150" y1="186" x2="238" y2="200" stroke="var(--color-border-primary)" stroke-width="1" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="190" y="200" text-anchor="middle">REST</text>
+
+<!-- TOM → HCM real-time -->
+<line x1="440" y1="148" x2="528" y2="148" stroke="#BA7517" stroke-width="1" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="484" y="140" text-anchor="middle">Real-time</text>
+
+<!-- HCM → TOM webhook -->
+<line x1="528" y1="215" x2="440" y2="215" stroke="#185FA5" stroke-width="1" stroke-dasharray="5 4" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="484" y="232" text-anchor="middle">Webhook / batch</text>
+
+<!-- Legend -->
+<line x1="240" y1="348" x2="280" y2="348" stroke="var(--color-border-primary)" stroke-width="1" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="288" y="352">Synchronous call</text>
+<line x1="400" y1="348" x2="440" y2="348" stroke="#185FA5" stroke-width="1" stroke-dasharray="5 4" marker-end="url(#arr2)" fill="none"/>
+<text class="ts" x="448" y="352">Async / push</text>
+</svg>
+
+<!-- ===== 4 ===== -->
+<h2 id="s4"><span class="section-num">4.</span>Core Challenges</h2>
+
+<h3>4.1 Dual-write consistency</h3>
+<p>Every approved time-off request must update <em>both</em> TOM's local cache and the HCM. If one succeeds and the other fails, balances diverge. Classic two-phase commit is unavailable across two HTTP APIs, so we need a compensating-transaction pattern.</p>
+
+<div class="callout callout-danger">
+<strong>Risk:</strong> An employee sees a stale balance in ReadyOn, submits a request, the HCM rejects it (insufficient balance), but TOM has already decremented its local cache. The employee sees a confusing state.
+</div>
+
+<h3>4.2 Out-of-band HCM mutations</h3>
+<p>Events like work anniversaries, year-start resets, and manual HR corrections change HCM balances without going through TOM. TOM must detect these changes and resync its local cache. Until resync occurs, TOM's cache is stale — employees may see incorrect available days.</p>
+
+<h3>4.3 Unreliable HCM error reporting</h3>
+<p>The spec states HCM <em>may</em> not always return errors for invalid submissions. TOM must therefore implement its own defensive pre-validation: verify balance sufficiency locally before even calling the HCM, and always re-validate from the HCM response when available.</p>
+
+<h3>4.4 HCM unavailability</h3>
+<p>The HCM may be temporarily unreachable. TOM must decide whether to:</p>
+<ul>
+  <li>Reject new requests immediately (safest, but poor UX during maintenance windows), or</li>
+  <li>Queue them with a "pending HCM confirmation" state and confirm asynchronously (better UX, requires a reconciliation step).</li>
+</ul>
+<p>We will support configurable degraded-mode behavior per deployment.</p>
+
+<h3>4.5 Concurrent requests for the same employee</h3>
+<p>An employee with 3 days remaining who submits two simultaneous 2-day requests must not have both approved. Local optimistic locking on the balance cache is needed.</p>
+
+<h3>4.6 Balance dimensions</h3>
+<p>Balances are scoped to <code>(employee_id, location_id, leave_type_id)</code>. A request must consume from the correct dimension tuple. Mismatched dimensions result in silent over-spend unless validated.</p>
+
+<!-- ===== 5 ===== -->
+<h2 id="s5"><span class="section-num">5.</span>Data Model</h2>
+
+<h3>5.1 Entity overview</h3>
+
+<pre>
+employees           locations            leave_types
+-----------         ----------           -----------
+id (PK)             id (PK)              id (PK)
+external_id         external_id          code          (VACATION, SICK, …)
+name                name                 name
+email                                    requires_approval
+
+leave_balances
+--------------
+id (PK)
+employee_id     FK → employees
+location_id     FK → locations
+leave_type_id   FK → leave_types
+total_days      REAL                    -- from HCM
+used_days       REAL                    -- approved/confirmed deductions
+pending_days    REAL                    -- held for pending requests
+available_days  COMPUTED (total - used - pending)
+hcm_version     TEXT                    -- ETag / sequence from HCM for optimistic sync
+last_synced_at  DATETIME
+UNIQUE (employee_id, location_id, leave_type_id)
+
+time_off_requests
+-----------------
+id (PK)
+employee_id     FK → employees
+location_id     FK → locations
+leave_type_id   FK → leave_types
+start_date      DATE
+end_date        DATE
+working_days    REAL                    -- computed at creation
+notes           TEXT
+status          ENUM: DRAFT|PENDING_APPROVAL|HCM_SUBMITTED|APPROVED|REJECTED|CANCELLED
+hcm_reference   TEXT                    -- ID returned by HCM on successful submit
+created_at      DATETIME
+updated_at      DATETIME
+
+request_audit_log
+-----------------
+id (PK)
+request_id      FK → time_off_requests
+actor_id        TEXT                    -- employee or manager id
+action          TEXT
+from_status     TEXT
+to_status       TEXT
+metadata        JSON
+created_at      DATETIME
+
+sync_jobs
+---------
+id (PK)
+type            ENUM: FULL_BATCH|INCREMENTAL|SINGLE_EMPLOYEE
+status          ENUM: PENDING|RUNNING|COMPLETED|FAILED
+triggered_by    TEXT                    -- 'webhook'|'schedule'|'manual'
+payload         JSON
+started_at      DATETIME
+completed_at    DATETIME
+error           TEXT
+</pre>
+
+<h3>5.2 Balance state machine</h3>
+<p>The <code>available_days</code> column is never stored — it is always derived: <code>total_days − used_days − pending_days</code>. This prevents phantom balances from appearing due to race conditions on writes.</p>
+
+<h3>5.3 Request status transitions</h3>
+<pre>
+  DRAFT ──────────────────────────────────────────► CANCELLED
+    │
+    │  submit()
+    ▼
+  PENDING_APPROVAL  (if leave_type.requires_approval)
+    │                                               ► CANCELLED
+    │  approve()
+    ▼
+  HCM_SUBMITTED  ◄── auto if no approval required
+    │
+    ├─► APPROVED   (HCM accepted)
+    └─► REJECTED   (HCM rejected or manager rejected)
+         │
+         └─► triggers balance hold release
+</pre>
+
+<!-- ===== 6 ===== -->
+<h2 id="s6"><span class="section-num">6.</span>API Design</h2>
+
+<h3>6.1 Endpoints</h3>
+
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Actor</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><span class="badge badge-blue">GET</span></td><td><code>/balances</code></td><td>Employee, Manager</td><td>List balances for caller (or <code>?employee_id=</code> for manager). Returns cache; triggers background refresh if stale.</td></tr>
+<tr><td><span class="badge badge-blue">GET</span></td><td><code>/balances/:id/refresh</code></td><td>Employee</td><td>Force real-time fetch from HCM for a single balance entry.</td></tr>
+<tr><td><span class="badge badge-blue">GET</span></td><td><code>/requests</code></td><td>Employee, Manager</td><td>Paginated list. Filters: <code>status</code>, <code>employee_id</code>, <code>date_range</code>.</td></tr>
+<tr><td><span class="badge badge-green">POST</span></td><td><code>/requests</code></td><td>Employee</td><td>Create and submit a request. Runs pre-validation, HCM submit, status transition atomically.</td></tr>
+<tr><td><span class="badge badge-blue">GET</span></td><td><code>/requests/:id</code></td><td>Employee, Manager</td><td>Single request detail with audit trail.</td></tr>
+<tr><td><span class="badge badge-amber">PATCH</span></td><td><code>/requests/:id/cancel</code></td><td>Employee</td><td>Cancel a DRAFT or PENDING_APPROVAL request. Releases pending hold.</td></tr>
+<tr><td><span class="badge badge-amber">PATCH</span></td><td><code>/requests/:id/approve</code></td><td>Manager</td><td>Approve a PENDING_APPROVAL request. Triggers HCM submit.</td></tr>
+<tr><td><span class="badge badge-amber">PATCH</span></td><td><code>/requests/:id/reject</code></td><td>Manager</td><td>Reject a request. Releases pending hold.</td></tr>
+<tr><td><span class="badge badge-green">POST</span></td><td><code>/sync/webhook</code></td><td>HCM (system)</td><td>Receive HCM push events (balance updates, employee changes).</td></tr>
+<tr><td><span class="badge badge-green">POST</span></td><td><code>/sync/batch</code></td><td>Internal (scheduler)</td><td>Trigger a full batch reconciliation from HCM.</td></tr>
+<tr><td><span class="badge badge-blue">GET</span></td><td><code>/sync/status</code></td><td>Admin</td><td>Last sync metadata, error counts.</td></tr>
+</tbody>
+</table>
+
+<h3>6.2 POST /requests — flow detail</h3>
+<pre>
+1. Parse & validate request body (dates, leave_type, location)
+2. Calculate working_days (exclude weekends; public holidays TBD)
+3. Load balance from local cache (with row-level lock / version check)
+4. Pre-validation: available_days >= working_days → else 422
+5. Increment pending_days (optimistic hold)  [DB transaction]
+6. If requires_approval → status = PENDING_APPROVAL, return 202
+   Else → call HCM real-time API
+     a. HCM returns OK  → status = APPROVED, move pending→used
+     b. HCM returns ERR → status = REJECTED, release pending hold
+     c. HCM timeout     → status = HCM_SUBMITTED (retry queue)
+7. Write audit log entry
+8. Return response
+</pre>
+
+<h3>6.3 Error response shape</h3>
+<pre>
+{
+  "error": {
+    "code": "INSUFFICIENT_BALANCE",
+    "message": "Requested 3 days; only 1.5 available.",
+    "detail": {
+      "requested": 3,
+      "available": 1.5,
+      "employee_id": "emp_123",
+      "leave_type": "VACATION"
+    }
+  }
+}
+</pre>
+
+<!-- ===== 7 ===== -->
+<h2 id="s7"><span class="section-num">7.</span>Sync Architecture</h2>
+
+<h3>7.1 Three sync paths</h3>
+
+<table>
+<thead><tr><th>Path</th><th>Trigger</th><th>Latency</th><th>Scope</th></tr></thead>
+<tbody>
+<tr><td><strong>Real-time point read</strong></td><td>On <code>GET /balances/:id/refresh</code> or before approve</td><td>&lt;2s</td><td>Single (employee, location, leave_type)</td></tr>
+<tr><td><strong>Webhook push</strong></td><td>HCM POSTs to <code>/sync/webhook</code></td><td>&lt;30s</td><td>Single balance event</td></tr>
+<tr><td><strong>Batch reconciliation</strong></td><td>Scheduled (every 15 min) or manual trigger</td><td>Minutes</td><td>All employees for tenant</td></tr>
+</tbody>
+</table>
+
+<h3>7.2 Webhook processing</h3>
+<ul>
+  <li>Idempotent: keyed on <code>hcm_version</code> — if a lower or equal version arrives, discard.</li>
+  <li>Verified: HMAC-SHA256 signature check on <code>X-HCM-Signature</code> header.</li>
+  <li>Non-blocking: webhook handler writes to an internal <code>sync_jobs</code> queue and returns 200 immediately. Background worker processes.</li>
+</ul>
+
+<h3>7.3 Batch reconciliation</h3>
+<ol>
+  <li>Fetch full corpus from HCM batch endpoint (paginated).</li>
+  <li>For each <code>(employee, location, leave_type)</code> tuple received:
+    <ul>
+      <li>Compare <code>hcm_version</code> field.</li>
+      <li>If HCM version is newer → apply update; recompute <code>available_days</code>.</li>
+      <li>If local pending_days would make available_days negative after HCM update → flag request for manager re-confirmation.</li>
+    </ul>
+  </li>
+  <li>For balances not in HCM batch → mark as potentially deactivated, do not delete immediately (soft-flag).</li>
+  <li>Write <code>sync_jobs</code> completion record with row counts and error list.</li>
+</ol>
+
+<h3>7.4 Conflict resolution rules</h3>
+<div class="callout callout-info">
+<strong>Rule:</strong> HCM always wins. When local and HCM balances disagree, TOM adopts the HCM value and adjusts <code>used_days</code> to <code>total - pending - available_hcm</code>. Any over-spend detected is escalated via the audit log and (optionally) a notification event.
+</div>
+
+<!-- ===== 8 ===== -->
+<h2 id="s8"><span class="section-num">8.</span>Balance Integrity Strategy</h2>
+
+<h3>8.1 Optimistic locking on balance rows</h3>
+<p>Each <code>leave_balances</code> row carries a <code>version</code> integer. All writes issue an <code>UPDATE ... WHERE id=? AND version=?</code>; a mismatch triggers a retry (up to 3 attempts) then a 409 to the caller.</p>
+
+<h3>8.2 Pending hold pattern</h3>
+<p>When a request is submitted, <code>pending_days</code> is incremented <em>before</em> any HCM call. This prevents double-booking even if two requests race. The hold is released if the HCM rejects or if the request is cancelled/rejected.</p>
+
+<h3>8.3 Saga for HCM submission</h3>
+<pre>
+Step 1: Create request row, set status=HCM_SUBMITTED
+Step 2: Increment pending_days in balance (DB)
+Step 3: POST to HCM real-time API
+  → Success: set status=APPROVED, move pending→used
+  → Failure: set status=REJECTED, decrement pending_days
+  → Timeout: leave in HCM_SUBMITTED; retry job scheduled
+</pre>
+
+<h3>8.4 Retry & dead-letter</h3>
+<p>HCM submission retries use exponential back-off: 5s, 30s, 5min, 30min. After 4 failures, the request transitions to <code>HCM_FAILED</code> (a terminal state requiring manual intervention) and the pending hold is released to avoid permanently blocking the employee's balance.</p>
+
+<!-- ===== 9 ===== -->
+<h2 id="s9"><span class="section-num">9.</span>Error Handling & Defensive Design</h2>
+
+<h3>9.1 When HCM does not return errors</h3>
+<p>Per the spec, HCM error reporting is not guaranteed. TOM's defense layer:</p>
+<ol>
+  <li><strong>Pre-validation</strong>: Always check local <code>available_days &gt;= requested_days</code> before calling HCM. A stale cache may allow a borderline request through, but a recent sync significantly reduces this window.</li>
+  <li><strong>Response inspection</strong>: If HCM returns 2xx but the response body contains an <code>error</code> or <code>rejection</code> field, treat it as a failure.</li>
+  <li><strong>Balance re-read</strong>: After every HCM submission that returns 2xx, immediately re-read the balance from HCM and compare. If the new balance does not reflect the expected deduction, flag the request for manual review.</li>
+  <li><strong>Idempotency key</strong>: Every HCM call includes a client-generated idempotency key. If the same request is retried, HCM should return the prior result rather than double-deducting.</li>
+</ol>
+
+<h3>9.2 HCM unavailability modes</h3>
+<table>
+<thead><tr><th>Mode</th><th>Behavior</th><th>Config key</th></tr></thead>
+<tbody>
+<tr><td>Strict</td><td>All requests requiring HCM contact are rejected with 503 until HCM recovers.</td><td><code>HCM_UNAVAILABLE_MODE=strict</code></td></tr>
+<tr><td>Optimistic</td><td>Requests are accepted locally (using local balance), queued for HCM confirmation. Employee sees "Pending HCM confirmation" status.</td><td><code>HCM_UNAVAILABLE_MODE=optimistic</code></td></tr>
+</tbody>
+</table>
+
+<h3>9.3 Circuit breaker</h3>
+<p>An in-process circuit breaker wraps all HCM HTTP calls. After 5 consecutive failures within 60s, the circuit opens and TOM switches to the configured unavailability mode without attempting further HCM calls until a probe succeeds.</p>
+
+<!-- ===== 10 ===== -->
+<h2 id="s10"><span class="section-num">10.</span>Alternatives Considered</h2>
+
+<table>
+<thead><tr><th>Decision</th><th>Alternative A (chosen)</th><th>Alternative B</th><th>Reason for choice</th></tr></thead>
+<tbody>
+<tr>
+  <td>Local balance storage</td>
+  <td>Cache with HCM as truth; reconcile aggressively</td>
+  <td>No local cache — always proxy to HCM</td>
+  <td>Proxy approach creates tight coupling and poor UX during HCM latency spikes. Caching with aggressive sync gives sub-second reads and resilience.</td>
+</tr>
+<tr>
+  <td>Sync mechanism</td>
+  <td>Webhook + periodic batch</td>
+  <td>Polling only (every 1 min)</td>
+  <td>Webhooks give near-real-time updates for balance changes; batch catches anything missed. Pure polling at 1 min is too slow for anniversary bonuses and too frequent for cost.</td>
+</tr>
+<tr>
+  <td>Pending balance hold</td>
+  <td>Explicit <code>pending_days</code> column + saga</td>
+  <td>Optimistic: deduct immediately, compensate on failure</td>
+  <td>Explicit pending column makes the state visible to users ("days held for pending requests") and easier to reconcile. Pure optimistic deduction risks showing negative balances during failure recovery.</td>
+</tr>
+<tr>
+  <td>HCM error handling</td>
+  <td>Defensive pre-validation + post-submission re-read</td>
+  <td>Trust HCM errors entirely</td>
+  <td>Spec explicitly warns HCM errors are not guaranteed. Must not rely solely on HCM error responses.</td>
+</tr>
+<tr>
+  <td>Concurrency control</td>
+  <td>Optimistic locking (<code>version</code> column)</td>
+  <td>Pessimistic row locks (SELECT FOR UPDATE)</td>
+  <td>SQLite's WAL mode supports row-level MVCC; optimistic locking avoids deadlocks and is simpler. Pessimistic locks would require careful timeout handling.</td>
+</tr>
+<tr>
+  <td>Database</td>
+  <td>SQLite (WAL mode)</td>
+  <td>PostgreSQL</td>
+  <td>Constrained by the brief. SQLite is sufficient for per-customer single-instance deployments. Schema is designed to be portable to PostgreSQL with minimal changes.</td>
+</tr>
+</tbody>
+</table>
+
+<!-- ===== 11 ===== -->
+<h2 id="s11"><span class="section-num">11.</span>Test Strategy</h2>
+
+<h3>11.1 Philosophy</h3>
+<p>The spec asks for agentic development: no hand-written implementation code, but rigorous, high-coverage tests. Tests serve as executable specifications that will catch regressions when implementation code is generated or modified.</p>
+
+<h3>11.2 Test layers</h3>
+<table>
+<thead><tr><th>Layer</th><th>Tool</th><th>Target coverage</th><th>What it tests</th></tr></thead>
+<tbody>
+<tr><td>Unit</td><td>Jest</td><td>100% on business logic</td><td>Balance computation, working-day calculation, status machine transitions, saga steps in isolation with mocked dependencies.</td></tr>
+<tr><td>Integration</td><td>Jest + Supertest + in-process mock HCM</td><td>≥90% line</td><td>Full request lifecycle through the NestJS app against a real SQLite DB and mock HCM server.</td></tr>
+<tr><td>Contract</td><td>Jest + custom schema validator</td><td>All public endpoints</td><td>API response shapes match the documented schema; error objects have correct codes.</td></tr>
+<tr><td>Sync / Reconciliation</td><td>Jest + mock HCM server</td><td>All sync paths</td><td>Webhook idempotency, batch reconciliation correctness, conflict resolution, retry exhaustion.</td></tr>
+<tr><td>Concurrency</td><td>Jest (parallel async)</td><td>Key race conditions</td><td>Simultaneous requests for same employee do not double-deduct; optimistic lock retries succeed under load.</td></tr>
+<tr><td>Failure injection</td><td>Jest + Nock / mock server</td><td>All HCM failure modes</td><td>HCM returns 500, timeout, silent 2xx with no error, mismatched balance on re-read.</td></tr>
+</tbody>
+</table>
+
+<h3>11.3 Mock HCM server spec</h3>
+<p>A deployable mock HCM is built using <code>@nestjs/testing</code> + Express. It implements:</p>
+<ul>
+  <li><code>GET /hcm/balance?employeeId=&amp;locationId=&amp;leaveTypeId=</code> — returns balance with configurable latency and error injection.</li>
+  <li><code>POST /hcm/time-off</code> — validates against mock balance; returns accept or reject. Supports "silent failure" mode where it returns 200 but does not deduct.</li>
+  <li><code>GET /hcm/batch</code> — returns paginated full corpus; supports version bumping to simulate out-of-band changes.</li>
+  <li><code>POST /hcm/simulate/anniversary</code> — test helper that bumps a balance to simulate a work-anniversary grant, then fires a webhook to TOM.</li>
+</ul>
+
+<h3>11.4 Key test scenarios</h3>
+<ol>
+  <li>Happy path: employee submits request, HCM approves, balance decrements correctly.</li>
+  <li>HCM rejects: balance hold is fully released; request shows REJECTED.</li>
+  <li>HCM timeout: request stays in HCM_SUBMITTED; retry succeeds on second attempt; balance eventually correct.</li>
+  <li>HCM silent failure (no error, no deduction): post-submission re-read detects mismatch; request flagged.</li>
+  <li>Race condition: two simultaneous requests for same employee exhaust available days — exactly one is approved.</li>
+  <li>Work anniversary: mock HCM bumps balance; webhook fires; TOM updates local cache; employee sees new balance within 30s.</li>
+  <li>Batch reconciliation: 1000 employees synced; 10 with HCM-modified balances correctly updated; no data loss.</li>
+  <li>Circuit breaker: HCM fails 5 times; circuit opens; subsequent requests return 503 (strict mode) or 202 with pending (optimistic).</li>
+  <li>Cancellation: request cancelled while PENDING_APPROVAL releases pending hold; balance returns to full available.</li>
+  <li>Manager approve then HCM reject: HCM rejects on submit; balance hold released; request status REJECTED with audit entry.</li>
+</ol>
+
+<!-- ===== 12 ===== -->
+<h2 id="s12"><span class="section-num">12.</span>Tech Stack & Constraints</h2>
+
+<table>
+<thead><tr><th>Concern</th><th>Choice</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Framework</td><td>NestJS (TypeScript)</td><td>Constrained by brief.</td></tr>
+<tr><td>Database</td><td>SQLite (WAL mode via better-sqlite3)</td><td>Constrained by brief. WAL enables concurrent reads during writes.</td></tr>
+<tr><td>ORM</td><td>TypeORM</td><td>Native NestJS integration; SQLite support out of box.</td></tr>
+<tr><td>Testing</td><td>Jest + Supertest + Nock</td><td>Standard NestJS testing stack.</td></tr>
+<tr><td>HTTP client (HCM)</td><td>Axios via NestJS HttpModule</td><td>Supports interceptors for circuit breaker.</td></tr>
+<tr><td>Scheduling</td><td>@nestjs/schedule (cron)</td><td>For periodic batch reconciliation.</td></tr>
+<tr><td>Validation</td><td>class-validator + class-transformer</td><td>Standard NestJS DTO validation.</td></tr>
+<tr><td>Authentication</td><td>JWT (mocked in tests; Bearer token assumed)</td><td>Full authn/authz is out of scope for v1 microservice; headers carry actor identity.</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>
